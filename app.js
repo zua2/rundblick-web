@@ -474,6 +474,12 @@ function projektion() {
   return { W, H, s, halbWinkel: Math.atan(W / (2 * s)) / RAD };
 }
 
+/** Ungefährer Radius einer Ortschaft (Meter) – nahe Orte sind breiter als ein Punkt */
+function ortsRadiusM(p) {
+  if (p.typ === "ORT") return p.untertyp === "city" ? 1500 : p.untertyp === "town" ? 700 : p.untertyp === "village" ? 350 : 150;
+  return p.typ === "SEE" ? 300 : 0;
+}
+
 function punkte(l) {
   const abzug = 1.0;   // verdeckte Orte sind schon ausgeblendet -> Entfernung zählt für alle gleich
   return l.poi.rang - l.dist * abzug - (l.poi.knapp ? 20 : 0);   // vielleicht verdeckte nur, wenn Platz ist
@@ -517,13 +523,19 @@ function zeichnen(zeit) {
     const dist = distanzKm(lat, lon, p.lat, p.lon);
     if ((p.typ === "ORT" && dist < NAHES_DORF_KM) || dist < 0.05) continue;
     const winkel = ((richtungZu(lat, lon, p.lat, p.lon) - blick + 540) % 360) - 180;
-    if (Math.abs(winkel) <= halbWinkel) imBlickfeld.push({ poi: p, dist, winkel });
+    // Nahe Orte sind breiter als ein Punkt: Liegt ein Teil im Bild, steht das Label am Rand
+    const halbeBreite = Math.atan2(ortsRadiusM(p), dist * 1000) / RAD;
+    if (Math.abs(winkel) <= halbWinkel) imBlickfeld.push({ poi: p, dist, winkel, echt: winkel, rand: 0 });
+    else if (Math.abs(winkel) - halbeBreite <= halbWinkel) {
+      const rand = winkel < 0 ? -1 : 1;
+      imBlickfeld.push({ poi: p, dist, winkel: rand * (halbWinkel - 1.5), echt: winkel, rand });
+    }
   }
 
   // Fokus (Bildmitte) mit Haltezone
-  if (!(fokus && imBlickfeld.some((l) => l.poi === fokus && Math.abs(l.winkel) <= FOKUS_HALTEN_GRAD))) {
-    const kand = imBlickfeld.filter((l) => Math.abs(l.winkel) <= FOKUS_GRAD)
-      .sort((a, b) => (punkte(b) - Math.abs(b.winkel) * 5) - (punkte(a) - Math.abs(a.winkel) * 5))[0];
+  if (!(fokus && imBlickfeld.some((l) => l.poi === fokus && Math.abs(l.echt) <= FOKUS_HALTEN_GRAD))) {
+    const kand = imBlickfeld.filter((l) => Math.abs(l.echt) <= FOKUS_GRAD)
+      .sort((a, b) => (punkte(b) - Math.abs(b.echt) * 5) - (punkte(a) - Math.abs(a.echt) * 5))[0];
     const neu = kand ? kand.poi : null;
     if (neu !== fokus) { fokus = neu; fokusKarte(); }
   }
@@ -552,7 +564,7 @@ function zeichnen(zeit) {
     const idx = pois.indexOf(l.poi);
     striche += `<div class="stiel${istFokus}" style="left:${x - 1}px;top:${horizont - stiel}px;height:${stiel}px"></div>`;
     html += `<div class="label${istFokus}" data-i="${idx}" style="left:${links}px;top:${oben}px">` +
-      `<div class="name">${TYPEN[l.poi.typ]} ${esc(l.poi.name)}</div>` +
+      `<div class="name">${l.rand < 0 ? "◀ " : l.rand > 0 ? "▶ " : ""}${TYPEN[l.poi.typ]} ${esc(l.poi.name)}</div>` +
       `<div class="info">${km(l.dist)}${l.poi.knapp ? " · " + t("vielleicht_verdeckt") : l.poi.hoehe ? " · " + l.poi.hoehe + " m" : ""}</div></div>`;
   }
   $("labels").innerHTML = striche + html;
