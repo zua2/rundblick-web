@@ -97,6 +97,20 @@ button { font: inherit; }
   border-radius: 20px; background: none; color: var(--text); text-decoration: none; font-size: 15px; }
 #sheet .text-knopf { background: none; border: 0; color: var(--link); font-size: 15px; padding: 10px 0; }
 #sheet .naehe a { display: block; padding: 6px 0; text-decoration: none; }
+/* Ausricht-Modus */
+#ausrichtFlaeche { position: absolute; inset: 0; touch-action: none; z-index: 3; }
+#ausrichtLinie { position: absolute; width: 5px; background: rgba(0,0,0,.55); }
+#ausrichtLinie::after { content: ""; position: absolute; left: 1.5px; top: 0; bottom: 0; width: 2px; background: var(--gelb); }
+#ausrichtName { position: absolute; width: 180px; box-sizing: border-box; padding: 6px 8px; border-radius: 8px;
+  background: rgba(0,0,0,.8); border: 2px solid var(--gelb); color: var(--gelb); font-size: 14px; font-weight: 600;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ausrichtPanel { position: absolute; left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom) + 28px);
+  background: rgba(0,0,0,.82); border: 2px solid var(--gelb); border-radius: 16px; padding: 14px 16px; color: #fff; }
+#ausrichtPanel .ueber { color: var(--gelb); font-size: 12px; }
+#ausrichtPanel .text { font-size: 15px; margin: 4px 0 10px; }
+#ausrichtPanel button { flex: 1; padding: 12px; border-radius: 24px; font-size: 16px; }
+#ausrichtPanel .knopf-rand { border: 1px solid #aaa; background: none; color: #fff; }
+#ausrichtPanel .knopf { border: 0; background: #4A5D8C; color: #fff; }
 .knopf-reihe { display: flex; gap: 8px; margin-top: 8px; }
 .knopf-reihe .knopf-rand { flex: 1; margin: 0; padding: 10px 6px; font-size: 14px; text-align: center;
   line-height: 1.25; display: flex; align-items: center; justify-content: center; }

@@ -346,7 +346,92 @@ function demoStarten() {
 // ---------------------------------------------------------------------------
 // Anzeige der Labels (wie ArOverlay.kt)
 // ---------------------------------------------------------------------------
-function blickrichtung() { return (rohRichtung + einst.korrektur + 720) % 360; }
+// Ausricht-Modus: { poi, korr } während der Nutzer die Linie auf den Ort schiebt, sonst null
+let ausricht = null;
+
+function blickrichtung() {
+  const korr = ausricht ? ausricht.korr : einst.korrektur;
+  return ((rohRichtung + korr) % 360 + 360) % 360;
+}
+
+/** Ausricht-Modus starten: nur der gewählte Ort als Linie, die man mit dem Finger verschiebt */
+function ausrichtenStarten(p) {
+  ausricht = { poi: p, korr: einst.korrektur };
+  let el = $("ausrichtFlaeche");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "ausrichtFlaeche";
+    el.innerHTML = `<div id="ausrichtLinie"></div><div id="ausrichtName"></div>` +
+      `<div id="ausrichtPanel"><div class="ueber"></div><div class="text"></div>` +
+      `<div class="knopf-reihe"><button class="knopf-rand" id="ausrichtAbbrechen"></button>` +
+      `<button class="knopf" id="ausrichtFertig"></button></div></div>`;
+    $("kamera").appendChild(el);
+    // Ziehen irgendwo auf dem Bild verschiebt die Linie
+    let letztesX = null;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("#ausrichtPanel")) return;
+      letztesX = e.clientX; el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener("pointermove", (e) => {
+      if (letztesX == null || !ausricht) return;
+      // Linie genau so weit verschieben wie den Finger (an der Stelle, wo die Linie steht)
+      const { W, s } = projektion(), p = ausricht.poi;
+      const vorher = ((richtungZu(lat, lon, p.lat, p.lon) - blickrichtung() + 540) % 360) - 180;
+      const x = W / 2 + s * Math.tan(Math.max(-80, Math.min(80, vorher)) * RAD);
+      const nachher = Math.atan((x + e.clientX - letztesX - W / 2) / s) / RAD;
+      // Linie nach rechts = Ort liegt weiter rechts = Blickrichtung kleiner
+      ausricht.korr -= nachher - vorher;
+      letztesX = e.clientX;
+    });
+    const ende = () => { letztesX = null; };
+    el.addEventListener("pointerup", ende);
+    el.addEventListener("pointercancel", ende);
+    $("ausrichtAbbrechen").onclick = () => ausrichtenBeenden(false);
+    $("ausrichtFertig").onclick = () => ausrichtenBeenden(true);
+  }
+  el.querySelector(".ueber").textContent = t("ausrichten_titel");
+  $("ausrichtAbbrechen").textContent = t("ausrichten_abbrechen");
+  $("ausrichtFertig").textContent = t("ausrichten_fertig");
+  el.classList.remove("versteckt");
+  $("labels").innerHTML = "";
+  $("fokus").classList.add("versteckt");
+  $("mittellinie").classList.add("versteckt");
+}
+
+function ausrichtenBeenden(speichern) {
+  const a = ausricht;
+  ausricht = null;
+  $("ausrichtFlaeche").classList.add("versteckt");
+  $("mittellinie").classList.remove("versteckt");
+  fokus = null;
+  if (!speichern || !a) return;
+  let k = a.korr % 360;
+  if (k > 180) k -= 360; if (k < -180) k += 360;
+  einst.korrektur = k; einstSpeichern();
+  hinweis(t("kompass_ausgerichtet", a.poi.name, (k > 0 ? "+" : "") + Math.round(k)));
+}
+
+/** Im Ausricht-Modus statt der Labels: Linie und Name des gewählten Ortes */
+function ausrichtenZeichnen() {
+  const { W, H, s, halbWinkel } = projektion();
+  const blick = blickrichtung(), p = ausricht.poi;
+  const winkel = ((richtungZu(lat, lon, p.lat, p.lon) - blick + 540) % 360) - 180;
+  const imBild = Math.abs(winkel) < halbWinkel;
+  const x = imBild ? W / 2 + s * Math.tan(winkel * RAD) : (winkel < 0 ? 0 : W);
+  const linie = $("ausrichtLinie"), name = $("ausrichtName");
+  linie.style.display = imBild ? "" : "none";
+  linie.style.left = (x - 2.5) + "px";
+  linie.style.top = (H * 0.2) + "px";
+  linie.style.height = (H * 0.52) + "px";
+  name.textContent = imBild ? `${TYPEN[p.typ]} ${p.name} · ${km(distanzKm(lat, lon, p.lat, p.lon))}`
+    : `${winkel < 0 ? "◀" : "▶"} ${TYPEN[p.typ]} ${p.name}`;
+  const nb = 180;
+  name.style.left = Math.min(Math.max(x - nb / 2, 4), W - nb - 4) + "px";
+  name.style.top = (H * 0.2 - 40) + "px";
+  $("ausrichtFlaeche").querySelector(".text").textContent =
+    t(imBild ? "ausrichten_anleitung" : "ausrichten_ausserhalb", p.name);
+  $("statusKompass").textContent = `🧭 ${Math.round(blick)}° ${kurzRichtung(blick)}`;
+}
 
 function projektion() {
   const W = innerWidth, H = innerHeight;
@@ -386,6 +471,7 @@ function zeichnen(zeit) {
 
   const ausserhalb = !imDatengebiet(lat, lon) || (ladenFuer && pois.length === 0);
   $("ausserhalb").classList.toggle("versteckt", !ausserhalb);
+  if (ausricht) { ausrichtenZeichnen(); return; }
 
   const { W, H, s, halbWinkel } = projektion();
   const blick = blickrichtung();
@@ -609,12 +695,7 @@ async function infoFenster(p) {
 
   const zeigen = (mitte) => {
     sheetOeffnen(basis + knoepfe + mitte);
-    $("ausrichten").onclick = () => {
-      let k = (r - rohRichtung) % 360;
-      if (k > 180) k -= 360; if (k < -180) k += 360;
-      einst.korrektur = k; einstSpeichern(); sheetSchliessen();
-      hinweis(t("kompass_ausgerichtet", p.name, (k > 0 ? "+" : "") + Math.round(k)));
-    };
+    $("ausrichten").onclick = () => { sheetSchliessen(); ausrichtenStarten(p); };
   };
   zeigen(steck + `<p class="leise">${t("info_suche_online")}</p>`);
 
