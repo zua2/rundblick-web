@@ -576,6 +576,17 @@ function sheetOeffnen(html) {
   $("sheet").classList.remove("versteckt");
   $("sheetHintergrund").classList.remove("versteckt");
 }
+/** Kurze Rückmeldung unten am Bildschirm (wie ein Android-Toast) */
+let hinweisTimer = null;
+function hinweis(text) {
+  let el = $("hinweis");
+  if (!el) { el = document.createElement("div"); el.id = "hinweis"; document.body.appendChild(el); }
+  el.textContent = text;
+  el.classList.remove("versteckt");
+  clearTimeout(hinweisTimer);
+  hinweisTimer = setTimeout(() => el.classList.add("versteckt"), 4000);
+}
+
 function sheetSchliessen() {
   $("sheet").classList.add("versteckt");
   $("sheetHintergrund").classList.add("versteckt");
@@ -590,17 +601,19 @@ async function infoFenster(p) {
     `<p class="leise">${artText(p)}${p.hoehe ? " · " + t("hoehe", p.hoehe) : ""}</p>` +
     `<p>${t("entfernung_richtung", zahl(dist), Math.round(r), kurzRichtung(r))}</p>`;
   const steck = `<h3>${t("info_steckbrief")}</h3><p>${esc(steckbrief(p))}</p><p class="quelle">${t("quelle_kartendaten")}</p>`;
+  // Aktionen oben, damit sie ohne Scrollen sichtbar sind
   const knoepfe = `<a class="knopf" href="${route}" target="_blank" rel="noopener">${t("info_route")}</a>` +
-    `<a class="knopf-rand" href="${karte}" target="_blank" rel="noopener">${t("info_karte")}</a>` +
-    `<p class="leise" style="margin-top:16px">${t("info_kompass_hilfe")}</p>` +
-    `<button class="text-knopf" id="ausrichten">${t("info_kompass_ausrichten")}</button>`;
+    `<div class="knopf-reihe"><a class="knopf-rand" href="${karte}" target="_blank" rel="noopener">🗺️ ${t("info_karte")}</a>` +
+    `<button class="knopf-rand" id="ausrichten">🎯 ${t("info_kompass_kurz")}</button></div>` +
+    `<p class="leise">${t("info_kompass_hilfe")}</p>`;
 
   const zeigen = (mitte) => {
-    sheetOeffnen(basis + mitte + knoepfe);
+    sheetOeffnen(basis + knoepfe + mitte);
     $("ausrichten").onclick = () => {
       let k = (r - rohRichtung) % 360;
       if (k > 180) k -= 360; if (k < -180) k += 360;
       einst.korrektur = k; einstSpeichern(); sheetSchliessen();
+      hinweis(t("kompass_ausgerichtet", p.name, (k > 0 ? "+" : "") + Math.round(k)));
     };
   };
   zeigen(steck + `<p class="leise">${t("info_suche_online")}</p>`);

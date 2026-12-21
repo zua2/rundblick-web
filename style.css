@@ -97,6 +97,12 @@ button { font: inherit; }
   border-radius: 20px; background: none; color: var(--text); text-decoration: none; font-size: 15px; }
 #sheet .text-knopf { background: none; border: 0; color: var(--link); font-size: 15px; padding: 10px 0; }
 #sheet .naehe a { display: block; padding: 6px 0; text-decoration: none; }
+.knopf-reihe { display: flex; gap: 8px; margin-top: 8px; }
+.knopf-reihe .knopf-rand { flex: 1; margin: 0; padding: 10px 6px; font-size: 14px; text-align: center;
+  line-height: 1.25; display: flex; align-items: center; justify-content: center; }
+#hinweis { position: fixed; left: 24px; right: 24px; bottom: calc(env(safe-area-inset-bottom) + 40px);
+  background: rgba(30,30,34,.95); color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 14px;
+  text-align: center; z-index: 10; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .chip { border: 1px solid #aaa; background: none; border-radius: 10px; padding: 8px 12px; font-size: 15px; color: var(--text); }
 .chip.an { background: #DCE2F5; border-color: #DCE2F5; }
