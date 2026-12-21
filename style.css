@@ -95,6 +95,7 @@ button { font: inherit; }
 #sheet a { color: var(--link); }
 #sheet .knopf { display: block; width: 100%; padding: 14px; margin-top: 16px; border: 0; border-radius: 24px;
   background: #4A5D8C; color: #fff; font-size: 16px; text-align: center; text-decoration: none; }
+#sheet .knopf:disabled { opacity: .45; }
 #sheet .knopf-rand { display: inline-block; padding: 10px 18px; margin: 8px 8px 0 0; border: 1px solid #aaa;
   border-radius: 20px; background: none; color: var(--text); text-decoration: none; font-size: 15px; }
 #sheet .text-knopf { background: none; border: 0; color: var(--link); font-size: 15px; padding: 10px 0; }

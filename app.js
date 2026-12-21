@@ -482,6 +482,7 @@ function vielfaeltigeAuswahl(imBlickfeld, max) {
 }
 
 let letzteZeichnung = 0;
+let letzteAuswahl = [];   // die zuletzt gezeigten Labels (für "Kompass ausrichten" in den Einstellungen)
 function zeichnen(zeit) {
   requestAnimationFrame(zeichnen);
   if (zeit - letzteZeichnung < 66) return;      // ca. 15 Bilder pro Sekunde reichen
@@ -516,6 +517,7 @@ function zeichnen(zeit) {
     const f = imBlickfeld.find((l) => l.poi === fokus); if (f) auswahl.push(f);
   }
   auswahl.sort((a, b) => a.dist - b.dist);
+  letzteAuswahl = auswahl;
 
   // Zeilen zuteilen, damit sich Labels nicht überdecken
   const breite = 140, zeilenHoehe = 58, horizont = H * 0.6;
@@ -740,6 +742,10 @@ function einstellungenFenster() {
     ? `<p class="leise">${t("einst_kompass_wert", (einst.korrektur > 0 ? "+" : "") + Math.round(einst.korrektur))}</p>` +
       `<button class="knopf-rand" id="korrWeg">${t("einst_kompass_zuruecksetzen")}</button>`
     : `<p class="leise">${t("einst_kompass_keine")}</p>`;
+  // Anvisierter Ort, sonst der wichtigste im Bild
+  const ziel = fokus || (letzteAuswahl.slice().sort((a, b) => (b.poi.rang - b.dist) - (a.poi.rang - a.dist))[0] || {}).poi;
+  const ausrichtKnopf = `<button class="knopf" id="einstAusrichten"${ziel ? "" : " disabled"}>🎯 ${t("info_kompass_kurz")}</button>` +
+    `<p class="leise">${ziel ? t("einst_kompass_mit", esc(ziel.name)) : t("einst_kompass_kein_ort")}</p>`;
   sheetOeffnen(
     `<h2>${t("einst_titel")}</h2>` +
     `<div class="zeile"><h3>${t("einst_anzeigen")}</h3>` +
@@ -749,7 +755,7 @@ function einstellungenFenster() {
     `<input type="range" id="radius" min="5" max="100" value="${einst.radiusKm}">` +
     `<h3 id="labelsText">${t("einst_labels", einst.maxLabels)}</h3>` +
     `<input type="range" id="maxLabels" min="3" max="25" value="${einst.maxLabels}">` +
-    `<h3>${t("einst_kompass")}</h3>${korr}` +
+    `<h3>${t("einst_kompass")}</h3>${korr}${ausrichtKnopf}` +
     `<p><button class="text-knopf" id="ueberLink">${t("start_rechtliches")} ›</button></p>`);
 
   document.querySelectorAll(".chip").forEach((c) => c.onclick = () => {
@@ -766,6 +772,7 @@ function einstellungenFenster() {
   };
   const kw = $("korrWeg"); if (kw) kw.onclick = () => { einst.korrektur = 0; einstSpeichern(); einstellungenFenster(); };
   $("ueberLink").onclick = ueberFenster;
+  if (ziel) $("einstAusrichten").onclick = () => { sheetSchliessen(); ausrichtenStarten(ziel); };
 }
 
 function ueberFenster() {
