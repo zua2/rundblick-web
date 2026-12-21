@@ -70,7 +70,7 @@ const NAMENS_SPALTE = { de: 8, fr: 9, it: 10, en: 11 };
 
 function rang(typ, untertyp, name, hoehe) {
   switch (typ) {
-    case "ORT": return untertyp === "city" ? 100 : untertyp === "town" ? 80 : 45;
+    case "ORT": return untertyp === "city" ? 100 : untertyp === "town" ? 80 : 55;
     case "GIPFEL": return 35 + Math.min(Math.floor((hoehe || 0) / 50), 65);
     case "SEE": return 60;
     case "BURG": return /^ehem/i.test(name) ? 15 : untertyp === "castle" ? 55 : 45;
@@ -81,7 +81,7 @@ function rang(typ, untertyp, name, hoehe) {
 
 async function orteLaden() {
   if (alleOrte) return alleOrte;
-  const text = await (await fetch("pois.tsv")).text();
+  const text = await (await fetch("pois.tsv?v=3")).text();
   const spalte = NAMENS_SPALTE[SPRACHE];
   alleOrte = [];
   for (const zeile of text.split("\n")) {
@@ -158,7 +158,7 @@ let dem = null;   // null = noch nicht geladen, false = nicht verfügbar
 async function hoehenmodellLaden() {
   if (dem !== null) return dem;
   try {
-    let buf = await (await fetch("dem.bin.gz")).arrayBuffer();
+    let buf = await (await fetch("dem.bin.gz?v=3")).arrayBuffer();
     const b = new Uint8Array(buf);
     if (b[0] === 0x1f && b[1] === 0x8b) {          // noch gepackt -> im Browser entpacken
       if (typeof DecompressionStream === "undefined") return (dem = false);
@@ -188,22 +188,45 @@ function hoehe(la, lo) {
 
 const kruemmung = (d) => d * d * (1 - REFRAKTION) / (2 * ERDRADIUS_M);
 
+/** Ein Dorf ist eine Fläche: zusätzlich Punkte in diesem Abstand um den Ortspunkt prüfen */
+const DORF_RADIUS_M = 300, DORF_PUNKTE = 8;
+
 /** Ist der Ort vom Standort aus sichtbar oder hinter Gelände verdeckt? */
 function sichtbar(la, lo, auge, p) {
   const g = hoehe(p.lat, p.lon);
-  const ziel = (p.typ === "GIPFEL" || p.typ === "AUSSICHT")
-    ? Math.max(p.hoehe ?? -Infinity, g ?? -Infinity)
-    : p.typ === "SEE" ? (g == null ? null : g + 2)
-    : ((g ?? p.hoehe) == null ? null : (g ?? p.hoehe) + 15);   // Dächer und Türme
-  if (ziel == null || !isFinite(ziel)) return true;
-  const D = distanzKm(la, lo, p.lat, p.lon) * 1000;
+  if (p.typ === "GIPFEL" || p.typ === "AUSSICHT") {
+    const ziel = Math.max(p.hoehe ?? -Infinity, g ?? -Infinity);
+    return !isFinite(ziel) || sichtlinieFrei(la, lo, auge, p.lat, p.lon, ziel);
+  }
+  if (p.typ === "SEE") return g == null || sichtlinieFrei(la, lo, auge, p.lat, p.lon, g + 2);
+
+  // Dörfer, Burgen, Kirchen: Dächer und Türme ragen über den Boden
+  const basis = g ?? p.hoehe;
+  if (basis == null) return true;
+  if (sichtlinieFrei(la, lo, auge, p.lat, p.lon, basis + 15)) return true;
+  if (p.typ !== "ORT") return false;
+
+  // Der Ortspunkt liegt oft unten im Dorfkern – sichtbar sind vielleicht die Häuser am Hang
+  const dLat = DORF_RADIUS_M / 111320, dLon = DORF_RADIUS_M / (111320 * Math.cos(p.lat * RAD));
+  for (let i = 0; i < DORF_PUNKTE; i++) {
+    const a = i * 2 * Math.PI / DORF_PUNKTE;
+    const pla = p.lat + Math.sin(a) * dLat, plo = p.lon + Math.cos(a) * dLon;
+    const h = hoehe(pla, plo);
+    if (h != null && sichtlinieFrei(la, lo, auge, pla, plo, h + 10)) return true;
+  }
+  return false;
+}
+
+/** Ragt irgendwo zwischen Standort und Ziel das Gelände über die Sichtlinie? */
+function sichtlinieFrei(la, lo, auge, zLat, zLon, ziel) {
+  const D = distanzKm(la, lo, zLat, zLon) * 1000;
   if (D <= NAHBEREICH_M * 2) return true;
   const steigung = (ziel - kruemmung(D) - auge) / D;
   const n = Math.ceil(D / SCHRITT_M);
   for (let i = 1; i < n; i++) {
     const d = i * D / n;
     if (d < NAHBEREICH_M) continue;
-    const f = d / D, h = hoehe(la + (p.lat - la) * f, lo + (p.lon - lo) * f);
+    const f = d / D, h = hoehe(la + (zLat - la) * f, lo + (zLon - lo) * f);
     if (h == null) continue;
     if ((h - kruemmung(d) - auge) - steigung * d > TOLERANZ_M) return false;
   }
@@ -332,8 +355,26 @@ function projektion() {
 }
 
 function punkte(l) {
-  const abzug = l.poi.typ === "GIPFEL" ? 1.0 : 2.5;
+  const abzug = 1.0;   // verdeckte Orte sind schon ausgeblendet -> Entfernung zählt für alle gleich
   return l.poi.rang - l.dist * abzug;
+}
+
+/**
+ * Welche Labels werden gezeigt? Zuerst der beste Vertreter JEDER Kategorie im Blickfeld
+ * (sonst verdrängen z. B. viele Hügel das einzige sichtbare Dorf), dann nach Wichtigkeit.
+ */
+function vielfaeltigeAuswahl(imBlickfeld, max) {
+  const sortiert = imBlickfeld.slice().sort((a, b) => punkte(b) - punkte(a));
+  const auswahl = [], kategorien = new Set();
+  for (const l of sortiert) {
+    if (auswahl.length >= max) break;
+    if (!kategorien.has(l.poi.typ)) { auswahl.push(l); kategorien.add(l.poi.typ); }
+  }
+  for (const l of sortiert) {
+    if (auswahl.length >= max) break;
+    if (!auswahl.includes(l)) auswahl.push(l);
+  }
+  return auswahl;
 }
 
 let letzteZeichnung = 0;
@@ -365,7 +406,7 @@ function zeichnen(zeit) {
     if (neu !== fokus) { fokus = neu; fokusKarte(); }
   }
 
-  const auswahl = imBlickfeld.slice().sort((a, b) => punkte(b) - punkte(a)).slice(0, einst.maxLabels);
+  const auswahl = vielfaeltigeAuswahl(imBlickfeld, einst.maxLabels);
   if (fokus && !auswahl.some((l) => l.poi === fokus)) {
     const f = imBlickfeld.find((l) => l.poi === fokus); if (f) auswahl.push(f);
   }
