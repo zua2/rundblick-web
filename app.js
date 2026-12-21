@@ -146,7 +146,8 @@ async function orteImUmkreis() {
   $("statusDaten").textContent = !pois.length ? t("keine_orte")
     : verdeckt ? t("orte_umkreis_verdeckt", pois.length, r, verdeckt) : t("orte_umkreis", pois.length, r);
   const ort = naechsterOrt(lat, lon, 5);
-  $("statusOrt").textContent = "📍 " + (ort ? ort.name : t("standort_suche"));
+  ortsName = ort ? ort.name : null;
+  ortsZeileAktualisieren();
 }
 
 // ---------------------------------------------------------------------------
@@ -299,12 +300,20 @@ async function kameraStarten() {
   }
 }
 
+let gpsGenauigkeit = null, ortsName = null;
+function ortsZeileAktualisieren() {
+  $("statusOrt").textContent = "📍 " + (ortsName || t("standort_suche")) +
+    (gpsGenauigkeit ? `  ·  GPS ±${Math.round(gpsGenauigkeit)} m` : "");
+}
+
 function standortStarten() {
   if (!navigator.geolocation) { warnung(t("berechtigung_fehlt")); return; }
   navigator.geolocation.watchPosition((pos) => {
     lat = pos.coords.latitude; lon = pos.coords.longitude;
-    // Orte neu berechnen, wenn man sich mehr als 500 m bewegt hat
-    if (!ladenFuer || distanzKm(lat, lon, ladenFuer.lat, ladenFuer.lon) > 0.5) orteImUmkreis();
+    gpsGenauigkeit = pos.coords.accuracy;
+    ortsZeileAktualisieren();
+    // Orte und Sichtprüfung neu berechnen, wenn man sich mehr als 150 m bewegt hat
+    if (!ladenFuer || distanzKm(lat, lon, ladenFuer.lat, ladenFuer.lon) > 0.15) orteImUmkreis();
   }, () => warnung(t("berechtigung_fehlt")), { enableHighAccuracy: true, maximumAge: 10000 });
 }
 
@@ -454,7 +463,14 @@ function ausrichtenZeichnen() {
 
 function projektion() {
   const W = innerWidth, H = innerHeight;
-  const s = Math.max(W / (2 * KAMERA_HALB_TAN_KURZ), H / (2 * KAMERA_HALB_TAN_LANG));
+  // Das Kamerabild ist oft 16:9 statt 4:3 – dann fehlt ein Teil der kurzen Seite
+  let kurz = KAMERA_HALB_TAN_KURZ, lang = KAMERA_HALB_TAN_LANG;
+  const v = $("video"), vw = v && v.videoWidth, vh = v && v.videoHeight;
+  if (vw && vh) {
+    const format = Math.max(vw, vh) / Math.min(vw, vh);
+    if (format > lang / kurz) kurz = lang / format; else lang = kurz * format;
+  }
+  const s = Math.max(W / (2 * kurz), H / (2 * lang));
   return { W, H, s, halbWinkel: Math.atan(W / (2 * s)) / RAD };
 }
 
