@@ -28,6 +28,8 @@ const DEKLINATION = 3;          // Abweichung magnetisch/geografisch Nord in der
 const KAMERA_HALB_TAN_KURZ = 0.52; // Kamera-Bildwinkel (Hochformat, quer), ca. 55°
 const KAMERA_HALB_TAN_LANG = 0.69; // Kamera-Bildwinkel (Hochformat, hoch), ca. 69°
 const FOKUS_GRAD = 4, FOKUS_HALTEN_GRAD = 7;
+// Ein Dorf näher als das ist vermutlich das, in dem man steht -> kein Label
+const NAHES_DORF_KM = 0.25;
 
 let alleOrte = null;            // alle Orte aus pois.tsv
 let pois = [];                  // Orte im Umkreis
@@ -125,15 +127,87 @@ function zusammenfassen(liste) {
 
 async function orteImUmkreis() {
   $("statusDaten").textContent = t("lade_orte");
-  const alle = await orteLaden();
+  const [alle, modell] = await Promise.all([orteLaden(), hoehenmodellLaden()]);
   const r = einst.radiusKm, dLat = r / 111, dLon = r / (111 * Math.cos(lat * RAD));
   const nah = alle.filter((p) => Math.abs(p.lat - lat) <= dLat && Math.abs(p.lon - lon) <= dLon &&
     distanzKm(lat, lon, p.lat, p.lon) <= r);
   pois = zusammenfassen(nah);
+
+  // Sichtprüfung mit dem Höhenmodell: Was liegt hinter einem Hügel?
+  const gelaende = modell ? hoehe(lat, lon) : null;
+  let verdeckt = 0;
+  for (const p of pois) {
+    p.sichtbar = gelaende == null || sichtbar(lat, lon, gelaende + AUGENHOEHE_M, p);
+    if (!p.sichtbar) verdeckt++;
+  }
   ladenFuer = { lat, lon, r };
-  $("statusDaten").textContent = pois.length ? t("orte_umkreis", pois.length, r) : t("keine_orte");
+  $("statusDaten").textContent = !pois.length ? t("keine_orte")
+    : verdeckt ? t("orte_umkreis_verdeckt", pois.length, r, verdeckt) : t("orte_umkreis", pois.length, r);
   const ort = naechsterOrt(lat, lon, 5);
   $("statusOrt").textContent = "📍 " + (ort ? ort.name : t("standort_suche"));
+}
+
+// ---------------------------------------------------------------------------
+// Höhenmodell und Sichtprüfung (wie Hoehenmodell.kt)
+// swissALTIregio © swisstopo, 200-m-Raster, erzeugt mit scripts/DemExport.java
+// ---------------------------------------------------------------------------
+const AUGENHOEHE_M = 2, NAHBEREICH_M = 300, TOLERANZ_M = 10, SCHRITT_M = 100;
+const ERDRADIUS_M = 6371000, REFRAKTION = 0.13;
+let dem = null;   // null = noch nicht geladen, false = nicht verfügbar
+
+async function hoehenmodellLaden() {
+  if (dem !== null) return dem;
+  try {
+    let buf = await (await fetch("dem.bin.gz")).arrayBuffer();
+    const b = new Uint8Array(buf);
+    if (b[0] === 0x1f && b[1] === 0x8b) {          // noch gepackt -> im Browser entpacken
+      if (typeof DecompressionStream === "undefined") return (dem = false);
+      buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    }
+    const dv = new DataView(buf);
+    const zeilen = dv.getInt32(24, true), spalten = dv.getInt32(28, true);
+    dem = { sued: dv.getFloat32(8, true), west: dv.getFloat32(12, true), nord: dv.getFloat32(16, true),
+      ost: dv.getFloat32(20, true), zeilen, spalten, werte: new Int16Array(buf, 32, zeilen * spalten) };
+  } catch { dem = false; }
+  return dem;
+}
+
+/** Geländehöhe (bilinear) oder null ausserhalb des Modells */
+function hoehe(la, lo) {
+  if (!dem) return null;
+  const y = (dem.nord - la) / (dem.nord - dem.sued) * dem.zeilen - 0.5;
+  const x = (lo - dem.west) / (dem.ost - dem.west) * dem.spalten - 0.5;
+  if (y < 0 || x < 0 || y > dem.zeilen - 1 || x > dem.spalten - 1) return null;
+  const y0 = Math.floor(y), x0 = Math.floor(x), y1 = Math.min(y0 + 1, dem.zeilen - 1), x1 = Math.min(x0 + 1, dem.spalten - 1);
+  const w = dem.werte, s = dem.spalten;
+  const a = w[y0 * s + x0], b = w[y0 * s + x1], c = w[y1 * s + x0], e = w[y1 * s + x1];
+  if (a === -32768 || b === -32768 || c === -32768 || e === -32768) return null;
+  const fy = y - y0, fx = x - x0;
+  return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + e * fx) * fy;
+}
+
+const kruemmung = (d) => d * d * (1 - REFRAKTION) / (2 * ERDRADIUS_M);
+
+/** Ist der Ort vom Standort aus sichtbar oder hinter Gelände verdeckt? */
+function sichtbar(la, lo, auge, p) {
+  const g = hoehe(p.lat, p.lon);
+  const ziel = (p.typ === "GIPFEL" || p.typ === "AUSSICHT")
+    ? Math.max(p.hoehe ?? -Infinity, g ?? -Infinity)
+    : p.typ === "SEE" ? (g == null ? null : g + 2)
+    : ((g ?? p.hoehe) == null ? null : (g ?? p.hoehe) + 15);   // Dächer und Türme
+  if (ziel == null || !isFinite(ziel)) return true;
+  const D = distanzKm(la, lo, p.lat, p.lon) * 1000;
+  if (D <= NAHBEREICH_M * 2) return true;
+  const steigung = (ziel - kruemmung(D) - auge) / D;
+  const n = Math.ceil(D / SCHRITT_M);
+  for (let i = 1; i < n; i++) {
+    const d = i * D / n;
+    if (d < NAHBEREICH_M) continue;
+    const f = d / D, h = hoehe(la + (p.lat - la) * f, lo + (p.lon - lo) * f);
+    if (h == null) continue;
+    if ((h - kruemmung(d) - auge) - steigung * d > TOLERANZ_M) return false;
+  }
+  return true;
 }
 
 function naechsterOrt(la, lo, maxKm, bedingung = () => true) {
@@ -276,9 +350,9 @@ function zeichnen(zeit) {
   const blick = blickrichtung();
   const imBlickfeld = [];
   for (const p of pois) {
-    if (!einst.kategorien.includes(p.typ)) continue;
+    if (!einst.kategorien.includes(p.typ) || p.sichtbar === false) continue;
     const dist = distanzKm(lat, lon, p.lat, p.lon);
-    if ((p.typ === "ORT" && dist < 1) || dist < 0.05) continue;
+    if ((p.typ === "ORT" && dist < NAHES_DORF_KM) || dist < 0.05) continue;
     const winkel = ((richtungZu(lat, lon, p.lat, p.lon) - blick + 540) % 360) - 180;
     if (Math.abs(winkel) <= halbWinkel) imBlickfeld.push({ poi: p, dist, winkel });
   }

@@ -15,6 +15,7 @@ const TEXTE = {
     lade_orte: "Lade Orte…",
     im_blickfeld: "{0} im Blickfeld",
     orte_umkreis: "{0} Orte im Umkreis von {1} km",
+    orte_umkreis_verdeckt: "{0} Orte im Umkreis von {1} km, davon {2} hinter Gelände verdeckt",
     keine_orte: "Keine Orte in der Nähe – ausserhalb des Datengebiets?",
     kein_kompass: "Kein Kompass verfügbar",
     kompass_warten: "Warte auf Kompass… Handy kurz bewegen",
@@ -51,7 +52,7 @@ const TEXTE = {
     richtungen_kurz: ["N","NO","O","SO","S","SW","W","NW"],
     richtungen_lang: ["nördlich","nordöstlich","östlich","südöstlich","südlich","südwestlich","westlich","nordwestlich"],
     ueber_titel: "Über Rundblick",
-    ueber_text: "Testversion für den Browser. Rundblick zeigt Orte anhand von GPS-Position, Kompass und Kartendaten an – ohne Gewähr. Der Kompass kann abweichen; angezeigte Orte können hinter Hügeln verdeckt sein. Achte beim Gehen und im Verkehr auf deine Umgebung.\n\nDatenschutz: Standort und Kamerabild werden nur in deinem Browser verarbeitet und nirgends gespeichert. Für Beschreibungen werden Artikelname bzw. Koordinaten des angeschauten Ortes an Wikipedia/Wikidata (Wikimedia Foundation, USA) gesendet. Der Webserver dieser Seite sieht wie jeder Server deine IP-Adresse.\n\nQuellen: Ortsdaten © OpenStreetMap-Mitwirkende (ODbL). Texte aus Wikipedia (CC BY-SA 4.0), Kurzbeschreibungen aus Wikidata (CC0). Google Maps ist eine Marke der Google LLC."
+    ueber_text: "Testversion für den Browser. Rundblick zeigt Orte anhand von GPS-Position, Kompass und Kartendaten an – ohne Gewähr. Der Kompass kann abweichen; angezeigte Orte können hinter Hügeln verdeckt sein. Achte beim Gehen und im Verkehr auf deine Umgebung.\n\nDatenschutz: Standort und Kamerabild werden nur in deinem Browser verarbeitet und nirgends gespeichert. Für Beschreibungen werden Artikelname bzw. Koordinaten des angeschauten Ortes an Wikipedia/Wikidata (Wikimedia Foundation, USA) gesendet. Der Webserver dieser Seite sieht wie jeder Server deine IP-Adresse.\n\nQuellen: Ortsdaten © OpenStreetMap-Mitwirkende (ODbL). Höhenmodell swissALTIregio © swisstopo. Texte aus Wikipedia (CC BY-SA 4.0), Kurzbeschreibungen aus Wikidata (CC0). Google Maps ist eine Marke der Google LLC."
   },
   fr: {
     start_titel: "Découvrez\nce que vous voyez.",
@@ -67,6 +68,7 @@ const TEXTE = {
     lade_orte: "Chargement des lieux…",
     im_blickfeld: "{0} dans le champ de vision",
     orte_umkreis: "{0} lieux dans un rayon de {1} km",
+    orte_umkreis_verdeckt: "{0} lieux dans un rayon de {1} km, dont {2} cachés par le relief",
     keine_orte: "Aucun lieu à proximité – en dehors de la zone couverte ?",
     kein_kompass: "Aucune boussole disponible",
     kompass_warten: "En attente de la boussole… bougez le téléphone",
@@ -103,7 +105,7 @@ const TEXTE = {
     richtungen_kurz: ["N","NE","E","SE","S","SO","O","NO"],
     richtungen_lang: ["au nord","au nord-est","à l’est","au sud-est","au sud","au sud-ouest","à l’ouest","au nord-ouest"],
     ueber_titel: "À propos de Rundblick",
-    ueber_text: "Version de test pour le navigateur. Rundblick affiche des lieux à partir de la position GPS, de la boussole et de données cartographiques – sans garantie. La boussole peut être imprécise ; les lieux affichés peuvent être cachés derrière des collines. En marchant et dans la circulation, regardez autour de vous.\n\nConfidentialité : la position et l’image de la caméra sont traitées uniquement dans votre navigateur et ne sont enregistrées nulle part. Pour les descriptions, le nom de l’article ou les coordonnées du lieu regardé sont envoyés à Wikipédia/Wikidata (Wikimedia Foundation, États-Unis). Comme tout serveur, le serveur web de cette page voit votre adresse IP.\n\nSources : données des lieux © contributeurs OpenStreetMap (ODbL). Textes de Wikipédia (CC BY-SA 4.0), descriptions courtes de Wikidata (CC0). Google Maps est une marque de Google LLC."
+    ueber_text: "Version de test pour le navigateur. Rundblick affiche des lieux à partir de la position GPS, de la boussole et de données cartographiques – sans garantie. La boussole peut être imprécise ; les lieux affichés peuvent être cachés derrière des collines. En marchant et dans la circulation, regardez autour de vous.\n\nConfidentialité : la position et l’image de la caméra sont traitées uniquement dans votre navigateur et ne sont enregistrées nulle part. Pour les descriptions, le nom de l’article ou les coordonnées du lieu regardé sont envoyés à Wikipédia/Wikidata (Wikimedia Foundation, États-Unis). Comme tout serveur, le serveur web de cette page voit votre adresse IP.\n\nSources : données des lieux © contributeurs OpenStreetMap (ODbL). Modèle d’altitude swissALTIregio © swisstopo. Textes de Wikipédia (CC BY-SA 4.0), descriptions courtes de Wikidata (CC0). Google Maps est une marque de Google LLC."
   },
   it: {
     start_titel: "Scopri\nciò che vedi.",
@@ -119,6 +121,7 @@ const TEXTE = {
     lade_orte: "Caricamento dei luoghi…",
     im_blickfeld: "{0} nel campo visivo",
     orte_umkreis: "{0} luoghi nel raggio di {1} km",
+    orte_umkreis_verdeckt: "{0} luoghi nel raggio di {1} km, di cui {2} nascosti dal terreno",
     keine_orte: "Nessun luogo nelle vicinanze – fuori dall’area coperta?",
     kein_kompass: "Nessuna bussola disponibile",
     kompass_warten: "In attesa della bussola… muovi il telefono",
@@ -155,7 +158,7 @@ const TEXTE = {
     richtungen_kurz: ["N","NE","E","SE","S","SO","O","NO"],
     richtungen_lang: ["a nord","a nord-est","a est","a sud-est","a sud","a sud-ovest","a ovest","a nord-ovest"],
     ueber_titel: "Informazioni su Rundblick",
-    ueber_text: "Versione di prova per il browser. Rundblick mostra i luoghi in base alla posizione GPS, alla bussola e ai dati cartografici – senza garanzia. La bussola può essere imprecisa; i luoghi mostrati possono essere nascosti dietro le colline. Quando cammini e nel traffico, guarda ciò che ti circonda.\n\nPrivacy: la posizione e l’immagine della fotocamera vengono elaborate solo nel tuo browser e non vengono salvate. Per le descrizioni vengono inviati a Wikipedia/Wikidata (Wikimedia Foundation, USA) il nome della voce o le coordinate del luogo osservato. Come ogni server, il server web di questa pagina vede il tuo indirizzo IP.\n\nFonti: dati dei luoghi © contributori di OpenStreetMap (ODbL). Testi di Wikipedia (CC BY-SA 4.0), brevi descrizioni di Wikidata (CC0). Google Maps è un marchio di Google LLC."
+    ueber_text: "Versione di prova per il browser. Rundblick mostra i luoghi in base alla posizione GPS, alla bussola e ai dati cartografici – senza garanzia. La bussola può essere imprecisa; i luoghi mostrati possono essere nascosti dietro le colline. Quando cammini e nel traffico, guarda ciò che ti circonda.\n\nPrivacy: la posizione e l’immagine della fotocamera vengono elaborate solo nel tuo browser e non vengono salvate. Per le descrizioni vengono inviati a Wikipedia/Wikidata (Wikimedia Foundation, USA) il nome della voce o le coordinate del luogo osservato. Come ogni server, il server web di questa pagina vede il tuo indirizzo IP.\n\nFonti: dati dei luoghi © contributori di OpenStreetMap (ODbL). Modello altimetrico swissALTIregio © swisstopo. Testi di Wikipedia (CC BY-SA 4.0), brevi descrizioni di Wikidata (CC0). Google Maps è un marchio di Google LLC."
   },
   en: {
     start_titel: "Discover\nwhat you see.",
@@ -171,6 +174,7 @@ const TEXTE = {
     lade_orte: "Loading places…",
     im_blickfeld: "{0} in view",
     orte_umkreis: "{0} places within {1} km",
+    orte_umkreis_verdeckt: "{0} places within {1} km, {2} of them hidden by terrain",
     keine_orte: "No places nearby – outside the data area?",
     kein_kompass: "No compass available",
     kompass_warten: "Waiting for compass… move your phone",
@@ -207,7 +211,7 @@ const TEXTE = {
     richtungen_kurz: ["N","NE","E","SE","S","SW","W","NW"],
     richtungen_lang: ["north","northeast","east","southeast","south","southwest","west","northwest"],
     ueber_titel: "About Rundblick",
-    ueber_text: "Test version for the browser. Rundblick shows places based on GPS position, compass and map data – without guarantee. The compass can be off; places shown may be hidden behind hills. When walking or in traffic, watch your surroundings.\n\nPrivacy: your location and camera image are processed only in your browser and are not stored anywhere. For descriptions, the article name or the coordinates of the place you look at are sent to Wikipedia/Wikidata (Wikimedia Foundation, USA). Like any server, the web server of this page sees your IP address.\n\nSources: place data © OpenStreetMap contributors (ODbL). Texts from Wikipedia (CC BY-SA 4.0), short descriptions from Wikidata (CC0). Google Maps is a trademark of Google LLC."
+    ueber_text: "Test version for the browser. Rundblick shows places based on GPS position, compass and map data – without guarantee. The compass can be off; places shown may be hidden behind hills. When walking or in traffic, watch your surroundings.\n\nPrivacy: your location and camera image are processed only in your browser and are not stored anywhere. For descriptions, the article name or the coordinates of the place you look at are sent to Wikipedia/Wikidata (Wikimedia Foundation, USA). Like any server, the web server of this page sees your IP address.\n\nSources: place data © OpenStreetMap contributors (ODbL). Elevation model swissALTIregio © swisstopo. Texts from Wikipedia (CC BY-SA 4.0), short descriptions from Wikidata (CC0). Google Maps is a trademark of Google LLC."
   }
 };
 

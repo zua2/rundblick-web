@@ -19,6 +19,7 @@ Zum Ausprobieren am PC ohne Kamera und Kompass: `?demo` an die Adresse anhängen
   Die Datei ist ein Auszug aus OpenStreetMap (benannte Gipfel, Orte, Burgen, Seen,
   Aussichtspunkte und Sehenswürdigkeiten mit Wikidata-Eintrag; Name inkl. Übersetzungen,
   Koordinaten, Höhe, Wikipedia-/Wikidata-Verweis) und steht ebenfalls unter der ODbL.
+- **Höhenmodell (`dem.bin.gz`):** swissALTIregio © swisstopo (Open Government Data), auf ein 200-m-Raster verkleinert. Damit werden Orte hinter Hügeln ausgeblendet.
 - **Beschreibungen** werden zur Laufzeit von Wikipedia (CC BY-SA 4.0) und Wikidata (CC0) geladen.
 
 Angaben ohne Gewähr. Der Kompass kann abweichen, und angezeigte Orte können hinter Hügeln
