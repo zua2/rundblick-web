@@ -50,6 +50,8 @@ button { font: inherit; }
 #labels { position: absolute; inset: 0; pointer-events: none; }
 .stiel { position: absolute; width: 2px; background: rgba(255,255,255,.85); }
 .stiel.fokus { background: var(--gelb); }
+.stiel.knapp { opacity: .45; }
+.label.knapp { opacity: .6; }
 .label { position: absolute; width: 140px; pointer-events: auto; text-align: center;
   background: rgba(18,22,28,.9); border-radius: 8px; padding: 4px 8px; cursor: pointer; }
 .label.fokus { border: 2px solid var(--gelb); background: rgba(10,14,20,.94); }

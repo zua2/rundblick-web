@@ -137,7 +137,9 @@ async function orteImUmkreis() {
   const gelaende = modell ? hoehe(lat, lon) : null;
   let verdeckt = 0;
   for (const p of pois) {
-    p.sichtbar = gelaende == null || sichtbar(lat, lon, gelaende + AUGENHOEHE_M, p);
+    const fehlt = gelaende == null ? 0 : verdeckung(lat, lon, gelaende + AUGENHOEHE_M, p);
+    p.sichtbar = fehlt <= KNAPP_M;
+    p.knapp = fehlt > 0 && fehlt <= KNAPP_M;
     if (!p.sichtbar) verdeckt++;
   }
   ladenFuer = { lat, lon, r };
@@ -191,20 +193,29 @@ const kruemmung = (d) => d * d * (1 - REFRAKTION) / (2 * ERDRADIUS_M);
 /** Ein Dorf ist eine Fläche: zusätzlich Punkte in diesem Abstand um den Ortspunkt prüfen */
 const DORF_RADIUS_M = 300, DORF_PUNKTE = 8;
 
-/** Ist der Ort vom Standort aus sichtbar oder hinter Gelände verdeckt? */
-function sichtbar(la, lo, auge, p) {
+/**
+ * Bis zu so viel fehlender Höhe gilt ein Ort als "knapp verdeckt": Das 200-m-Gitter ist
+ * bei nahen Hügeln ungenau, die eigene Augenhöhe (Stockwerk, GPS) auch -> blasses Label.
+ */
+const KNAPP_M = 30;
+
+/**
+ * Wie viel höher müsste mein Auge sein, um den Ort zu sehen?
+ * 0 = sichtbar, bis KNAPP_M = knapp verdeckt, Infinity = klar verdeckt.
+ */
+function verdeckung(la, lo, auge, p) {
   const g = hoehe(p.lat, p.lon);
   if (p.typ === "GIPFEL" || p.typ === "AUSSICHT") {
     const ziel = Math.max(p.hoehe ?? -Infinity, g ?? -Infinity);
-    return !isFinite(ziel) || sichtlinieFrei(la, lo, auge, p.lat, p.lon, ziel);
+    return isFinite(ziel) ? fehlendeHoehe(la, lo, auge, p.lat, p.lon, ziel) : 0;
   }
-  if (p.typ === "SEE") return g == null || sichtlinieFrei(la, lo, auge, p.lat, p.lon, g + 2);
+  if (p.typ === "SEE") return g == null ? 0 : fehlendeHoehe(la, lo, auge, p.lat, p.lon, g + 2);
 
   // Dörfer, Burgen, Kirchen: Dächer und Türme ragen über den Boden
   const basis = g ?? p.hoehe;
-  if (basis == null) return true;
-  if (sichtlinieFrei(la, lo, auge, p.lat, p.lon, basis + 15)) return true;
-  if (p.typ !== "ORT") return false;
+  if (basis == null) return 0;
+  let beste = fehlendeHoehe(la, lo, auge, p.lat, p.lon, basis + 15);
+  if (beste === 0 || p.typ !== "ORT") return beste;
 
   // Der Ortspunkt liegt oft unten im Dorfkern – sichtbar sind vielleicht die Häuser am Hang
   const dLat = DORF_RADIUS_M / 111320, dLon = DORF_RADIUS_M / (111320 * Math.cos(p.lat * RAD));
@@ -212,25 +223,33 @@ function sichtbar(la, lo, auge, p) {
     const a = i * 2 * Math.PI / DORF_PUNKTE;
     const pla = p.lat + Math.sin(a) * dLat, plo = p.lon + Math.cos(a) * dLon;
     const h = hoehe(pla, plo);
-    if (h != null && sichtlinieFrei(la, lo, auge, pla, plo, h + 10)) return true;
+    if (h == null) continue;
+    beste = Math.min(beste, fehlendeHoehe(la, lo, auge, pla, plo, h + 10));
+    if (beste === 0) return 0;
   }
-  return false;
+  return beste;
 }
 
-/** Ragt irgendwo zwischen Standort und Ziel das Gelände über die Sichtlinie? */
-function sichtlinieFrei(la, lo, auge, zLat, zLon, ziel) {
+/** Wie viel müsste das Auge angehoben werden, damit kein Gelände über die Sichtlinie ragt? */
+function fehlendeHoehe(la, lo, auge, zLat, zLon, ziel) {
   const D = distanzKm(la, lo, zLat, zLon) * 1000;
-  if (D <= NAHBEREICH_M * 2) return true;
+  if (D <= NAHBEREICH_M * 2) return 0;
   const steigung = (ziel - kruemmung(D) - auge) / D;
   const n = Math.ceil(D / SCHRITT_M);
+  let fehlt = 0;
   for (let i = 1; i < n; i++) {
     const d = i * D / n;
     if (d < NAHBEREICH_M) continue;
     const f = d / D, h = hoehe(la + (zLat - la) * f, lo + (zLon - lo) * f);
     if (h == null) continue;
-    if ((h - kruemmung(d) - auge) - steigung * d > TOLERANZ_M) return false;
+    const ueber = (h - kruemmung(d) - auge) - steigung * d - TOLERANZ_M;
+    if (ueber > 0) {
+      // Hebt man das Auge um x, steigt die Sichtlinie an dieser Stelle um x * (1 - f)
+      fehlt = Math.max(fehlt, ueber / (1 - f));
+      if (fehlt > KNAPP_M) return Infinity;
+    }
   }
-  return true;
+  return fehlt;
 }
 
 function naechsterOrt(la, lo, maxKm, bedingung = () => true) {
@@ -441,7 +460,7 @@ function projektion() {
 
 function punkte(l) {
   const abzug = 1.0;   // verdeckte Orte sind schon ausgeblendet -> Entfernung zählt für alle gleich
-  return l.poi.rang - l.dist * abzug;
+  return l.poi.rang - l.dist * abzug - (l.poi.knapp ? 20 : 0);   // vielleicht verdeckte nur, wenn Platz ist
 }
 
 /**
@@ -511,12 +530,12 @@ function zeichnen(zeit) {
     if (z === -1) { if (zeilen.length >= maxZeilen) continue; zeilen.push([]); z = zeilen.length - 1; }
     zeilen[z].push(mitte);
     const stiel = 16 + zeilenHoehe * z, oben = horizont - stiel - 44;
-    const istFokus = l.poi === fokus ? " fokus" : "";
+    const istFokus = (l.poi === fokus ? " fokus" : "") + (l.poi.knapp ? " knapp" : "");
     const idx = pois.indexOf(l.poi);
     striche += `<div class="stiel${istFokus}" style="left:${x - 1}px;top:${horizont - stiel}px;height:${stiel}px"></div>`;
     html += `<div class="label${istFokus}" data-i="${idx}" style="left:${links}px;top:${oben}px">` +
       `<div class="name">${TYPEN[l.poi.typ]} ${esc(l.poi.name)}</div>` +
-      `<div class="info">${km(l.dist)}${l.poi.hoehe ? " · " + l.poi.hoehe + " m" : ""}</div></div>`;
+      `<div class="info">${km(l.dist)}${l.poi.knapp ? " · " + t("vielleicht_verdeckt") : l.poi.hoehe ? " · " + l.poi.hoehe + " m" : ""}</div></div>`;
   }
   $("labels").innerHTML = striche + html;
 
@@ -640,7 +659,8 @@ function fokusKarte() {
   const p = fokus;
   const kopf = `<div class="ueber">${t("fokus_du_schaust_auf")}</div>` +
     `<div class="titel">${TYPEN[p.typ]} ${esc(p.name)}</div>` +
-    `<div class="art">${artText(p)}${p.hoehe ? " · " + p.hoehe + " m" : ""} · ${km(distanzKm(lat, lon, p.lat, p.lon))}</div>`;
+    `<div class="art">${artText(p)}${p.hoehe ? " · " + p.hoehe + " m" : ""} · ${km(distanzKm(lat, lon, p.lat, p.lon))}</div>` +
+    (p.knapp ? `<div class="ueber">⚠️ ${t("vielleicht_verdeckt_lang")}</div>` : "");
   const fuss = (quelle) => `<div class="quelle">${quelle}</div><div class="mehr">${t("fokus_mehr")}</div>`;
   box.innerHTML = kopf + `<div class="text">${esc(steckbrief(p))}</div>` + fuss(t("quelle_osm"));
   box.classList.remove("versteckt");
